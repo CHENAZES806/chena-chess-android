@@ -1,6 +1,6 @@
 name: Build CHENA CHESS APK
 
-on:
+"on":
   workflow_dispatch:
 
 permissions:
