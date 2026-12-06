@@ -40,10 +40,37 @@ jobs:
             --pattern "CHENA_CHESS_ANDROID_OFFLINE_WITH_STOCKFISH.zip"
           unzip CHENA_CHESS_ANDROID_OFFLINE_WITH_STOCKFISH.zip
 
-      - name: Build APK
+      - name: Fix AndroidX and Java version
         run: |
           cd CHENA_CHESS_ANDROID_OFFLINE
           echo "android.useAndroidX=true" >> gradle.properties
+
+          if [ -f app/build.gradle ]; then
+            cat >> app/build.gradle <<'EOF'
+          android {
+              compileOptions {
+                  sourceCompatibility JavaVersion.VERSION_17
+                  targetCompatibility JavaVersion.VERSION_17
+              }
+          }
+          EOF
+          elif [ -f app/build.gradle.kts ]; then
+            cat >> app/build.gradle.kts <<'EOF'
+          android {
+              compileOptions {
+                  sourceCompatibility = JavaVersion.VERSION_17
+                  targetCompatibility = JavaVersion.VERSION_17
+              }
+          }
+          EOF
+          else
+            echo "Android app build file not found"
+            exit 1
+          fi
+
+      - name: Build APK
+        run: |
+          cd CHENA_CHESS_ANDROID_OFFLINE
           gradle assembleDebug
 
       - name: Upload APK
