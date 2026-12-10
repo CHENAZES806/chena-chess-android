@@ -1,52 +1,83 @@
 name: Build CHENA CHESS APK
 
-"on":
+on:
   workflow_dispatch:
+  push:
+    branches: [main, master]
 
 permissions:
   contents: read
 
+concurrency:
+  group: chena-chess-android-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build:
+    name: Test and build Android APK
     runs-on: ubuntu-latest
-
+    timeout-minutes: 45
     steps:
-      - name: Checkout
+      - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Setup Java
+      - name: Unpack CHENA CHESS project archive
+        run: |
+          test -f CHENA_CHESS_SOURCE.zip
+          unzip -q -o CHENA_CHESS_SOURCE.zip -d .
+          test -f settings.gradle
+          test -f app/build.gradle
+          test -f app/src/main/assets/index.html
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Run chess regression tests
+        run: node tests/chess-engine-regression.cjs
+
+      - name: Download Stockfish WASM from GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p app/src/main/assets/stockfish
+          gh release download stockfish-v19 \
+            --repo "$GITHUB_REPOSITORY" \
+            --pattern stockfish-19-single.wasm \
+            --dir app/src/main/assets/stockfish
+          test -s app/src/main/assets/stockfish/stockfish-19-single.wasm
+          wasm_bytes=$(wc -c < app/src/main/assets/stockfish/stockfish-19-single.wasm)
+          echo "Stockfish WASM size: ${wasm_bytes} bytes"
+          if [ "$wasm_bytes" -lt 90000000 ]; then
+            echo "Stockfish WASM asset is unexpectedly small." >&2
+            exit 1
+          fi
+
+      - name: Set up Java 17
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
 
-      - name: Setup Android SDK
+      - name: Set up Android SDK
         uses: android-actions/setup-android@v3
 
-      - name: Install Android SDK
-        run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
+      - name: Install Android SDK 35
+        run: sdkmanager "platforms;android-35" "build-tools;35.0.0" "platform-tools"
 
-      - name: Setup Gradle
+      - name: Set up Gradle 8.9
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
 
-      - name: Download CHENA CHESS project
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          gh release download v1.0 \
-            --repo "$GITHUB_REPOSITORY" \
-            --pattern "CHENA_CHESS_ANDROID_OFFLINE_WITH_STOCKFISH.zip"
-          unzip CHENA_CHESS_ANDROID_OFFLINE_WITH_STOCKFISH.zip
+      - name: Build debug APK
+        run: gradle --no-daemon clean assembleDebug
 
-      - name: Build APK
-        run: |
-          cd CHENA_CHESS_ANDROID_OFFLINE
-          gradle assembleDebug
-
-      - name: Upload APK
+      - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: CHENA-CHESS-APK
-          path: CHENA_CHESS_ANDROID_OFFLINE/app/build/outputs/apk/debug/app-debug.apk
+          path: app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14
