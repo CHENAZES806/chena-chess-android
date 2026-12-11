@@ -14,34 +14,55 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
+      - name: Download repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
       - name: Download CHENA CHESS source
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          set -euo pipefail
+
+          mkdir -p source
+
           gh release download chena-source-3 \
-            --repo "${{ github.repository }}" \
-            --pattern "CHENA_CHESS_GITHUB_REPO_FILES_ICON_FIXED_WEBVIEWCLIENT.zip" -d source
+            --repo "$GITHUB_REPOSITORY" \
+            --pattern "CHENA_CHESS_GITHUB_REPO_FILES_ICON_FIXED_WEBVIEWCLIENT.zip" \
+            --dir source
+
+          unzip -q source/CHENA_CHESS_GITHUB_REPO_FILES_ICON_FIXED_WEBVIEWCLIENT.zip -d source
+
+          test -f source/settings.gradle
+          test -d source/app
 
       - name: Set up Java
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
+
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
 
-
       - name: Run chess tests
         working-directory: source
-        run: node tests/chess-engine-regression.cjs
+        run: |
+          set -e
+          node tests/chess-engine-regression.cjs
 
       - name: Build Android APK
         working-directory: source
         run: |
+          set -e
           gradle --version
-          gradle assembleDebug
+          gradle --no-daemon assembleDebug
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
