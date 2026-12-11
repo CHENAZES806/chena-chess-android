@@ -18,10 +18,9 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release download chena-source-2 \
+          gh release download chena-source-3 \
             --repo "${{ github.repository }}" \
-            --pattern "CHENA_CHESS_GITHUB_REPO_FILES_ICON_FIXED_REVIEWED.zip"
-          unzip -q CHENA_CHESS_GITHUB_REPO_FILES_ICON_FIXED_REVIEWED.zip -d source
+            --pattern "CHENA_CHESS_GITHUB_REPO_FILES_ICON_FIXED_WEBVIEWCLIENT.zip" -d source
 
       - name: Set up Java
         uses: actions/setup-java@v4
