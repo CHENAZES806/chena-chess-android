@@ -1,1 +1,50 @@
+name: Build CHENA CHESS APK
 
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Download CHENA CHESS source
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download chena-source-2 \
+            --repo "${{ github.repository }}" \
+            --pattern "CHENA_CHESS_GITHUB_REPO_FILES_ICON_FIXED_REVIEWED.zip"
+          unzip -q CHENA_CHESS_GITHUB_REPO_FILES_ICON_FIXED_REVIEWED.zip -d source
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Run chess tests
+        working-directory: source
+        run: node tests/chess-engine-regression.cjs
+
+      - name: Build Android APK
+        working-directory: source
+        run: |
+          gradle --version
+          gradle assembleDebug
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: CHENA-CHESS-APK
+          path: source/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
